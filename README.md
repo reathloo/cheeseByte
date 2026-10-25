@@ -2,7 +2,7 @@
 
 **Dots and Boxes against a CPU, in exactly 1 KiB of HTML.** One file contains the game, its opponent, and the entire visual interface.
 
-[View the current game file](cheeseByte.html) · [Download v1.0.0](https://github.com/reathloo/cheeseByte/releases/download/v1.0.0/cheeseByte.html)
+[View the game file](cheeseByte.html) · [Download the latest release](https://github.com/reathloo/cheeseByte/releases/latest/download/cheeseByte.html)
 
 ## Play
 
