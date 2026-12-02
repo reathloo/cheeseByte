@@ -17,4 +17,4 @@ Click between two adjacent dots to draw a line. Complete a box to score a point 
 - **A compact CPU:** It evaluates the remaining lines for captures and risky setups. Randomness varies its choices and leaves room for mistakes; it is a heuristic opponent, not a perfect solver.
 - **Drawn in code:** A 356 × 356 canvas renders the dots, lines, and colored boxes. The fills stay inside the lines. There are no image or style assets.
 
-The current HTML file, including JavaScript, canvas drawing, scoring, result display, and reset control, is **1,024 bytes uncompressed**. Verify the limit with `wc -c cheeseByte.html`. The README is separate from the game file; there is no build step or runtime dependency beyond a browser.
+The current HTML file, including JavaScript, canvas drawing, scoring, result display, and reset control, is **867 bytes uncompressed**—157 bytes below the 1 KiB limit. Verify the size with `wc -c cheeseByte.html`. The README is separate from the game file; there is no build step or runtime dependency beyond a browser.
