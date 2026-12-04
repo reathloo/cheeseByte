@@ -11,8 +11,8 @@ Normal CPU · 😈 Hard mode · 5 × 5 board · Offline · One HTML file
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/game-start.png" alt="A new cheeseByte round" width="47%">
-  <img src="docs/screenshots/game-over.png" alt="A finished cheeseByte game" width="45%">
+  <img src="docs/screenshots/game-start.png" alt="A new cheeseByte round" width="46%">
+  <img src="docs/screenshots/game-over.png" alt="A finished cheeseByte game" width="46%">
 </p>
 
 ## A lot of game in 1 KB
