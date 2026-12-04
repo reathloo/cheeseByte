@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cheeseByte — readable edition</title>
+  <style>
+    body {
+      min-height: 100vh;
+      margin: 0;
+      overflow: hidden;
+      background: #102;
+      color: #fff;
+      font: 20px monospace;
+      text-align: center;
+    }
+
+    main {
+      padding-top: 2rem;
+    }
+
+    h1 {
+      min-height: 2.4em;
+      margin: 0 0 .4em;
+    }
+
+    canvas {
+      display: block;
+      margin: auto;
+    }
+
+    button {
+      font-size: 20px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="status"></h1>
+    <canvas id="board"></canvas>
+    <p>
+      <button id="restart" aria-label="Restart game">⟳</button>
+      <input id="hard-mode" type="checkbox" aria-label="Hard mode">😈
+    </p>
+  </main>
+
+  <script>
+    const GRID_SIZE = 11;
+    const BOARD_CELLS = GRID_SIZE * GRID_SIZE;
+    const CANVAS_SIZE = 356;
+    const CELL_SPACING = 34;
+    const BOARD_OFFSET = 8;
+    const PLAYER = 1;
+    const CPU = 2;
+
+    // The tiny build stores the same values in the bit-packed number -4143675.
+    const CPU_RATINGS = [
+      [0, 0, -1, 2, 0],
+      [0, 0, -1, 2, -1],
+      [-1, -1, -1, 2, 2],
+      [2, 2, 2, 2, 0],
+      [0, 0, -1, 2, 0]
+    ];
+
+    const statusElement = document.getElementById("status");
+    const canvas = document.getElementById("board");
+    const restartButton = document.getElementById("restart");
+    const hardModeCheckbox = document.getElementById("hard-mode");
+    const context = canvas.getContext("2d");
+
+    let boardState;
+    let playerScore;
+    let cpuScore;
+    let currentTurn;
+    let hoveredLine;
+
+    function countCompletedSides(boxIndex) {
+      const row = Math.floor(boxIndex / GRID_SIZE);
+      const column = boxIndex % GRID_SIZE;
+
+      if (row % 2 !== 1 || column % 2 !== 1) {
+        return 0;
+      }
+
+      return (boardState[boxIndex - GRID_SIZE]
+        + boardState[boxIndex + GRID_SIZE]
+        + boardState[boxIndex - 1]
+        + boardState[boxIndex + 1]) || 0;
+    }
+
+    function drawGame() {
+      canvas.width = CANVAS_SIZE;
+      canvas.height = CANVAS_SIZE;
+
+      for (let index = 0; index < BOARD_CELLS; index++) {
+        const column = index % GRID_SIZE;
+        const row = Math.floor(index / GRID_SIZE);
+        const x = column * CELL_SPACING + BOARD_OFFSET;
+        const y = row * CELL_SPACING + BOARD_OFFSET;
+        const isLine = index % 2 === 1;
+        const isHorizontal = column % 2 === 1;
+        const isHovered = index === hoveredLine && isLine;
+        const value = boardState[index];
+
+        if (value || isHovered) {
+          if (isLine) {
+            context.fillStyle = isHovered ? "#fc0" : "#735";
+          } else {
+            context.fillStyle = value === PLAYER ? "#fc0" : "red";
+          }
+
+          if (isHorizontal) {
+            context.fillRect(x - 30, y - 4, 60, 8);
+          } else if (isLine) {
+            context.fillRect(x - 4, y - 30, 8, 60);
+          } else {
+            context.fillRect(x - 30, y - 30, 60, 60);
+          }
+        } else if (!isLine && !isHorizontal) {
+          context.fillStyle = "#ffd";
+          context.beginPath();
+          context.arc(x, y, 6, 0, 7);
+          context.fill();
+        }
+      }
+
+      let result = "";
+      if (!currentTurn) {
+        result = playerScore > cpuScore ? "🏆 WIN" : "💀 LOSS";
+      }
+      statusElement.innerHTML = `${result}<br>YOU: ${playerScore} CPU: ${cpuScore}`;
+    }
+
+    function playMove(lineIndex, player) {
+      if (lineIndex % 2 !== 1 || boardState[lineIndex]) {
+        return false;
+      }
+
+      boardState[lineIndex] = 1;
+      hoveredLine = 0;
+
+      const adjacentOffset = lineIndex % GRID_SIZE % 2 === 1 ? GRID_SIZE : 1;
+      let capturedBoxes = 0;
+
+      for (const boxIndex of [lineIndex - adjacentOffset, lineIndex + adjacentOffset]) {
+        if (countCompletedSides(boxIndex) === 4) {
+          boardState[boxIndex] = player;
+          capturedBoxes++;
+        }
+      }
+
+      if (player === PLAYER) {
+        playerScore += capturedBoxes;
+      } else {
+        cpuScore += capturedBoxes;
+      }
+
+      if (playerScore + cpuScore === 25) {
+        currentTurn = false;
+      } else {
+        currentTurn = capturedBoxes ? player : 3 - player;
+      }
+
+      drawGame();
+      return true;
+    }
+
+    function updateHoveredLine(event) {
+      const row = Math.floor((event.offsetY + 9) / CELL_SPACING);
+      const column = Math.floor((event.offsetX + 9) / CELL_SPACING);
+      const lineIndex = row * GRID_SIZE + column;
+
+      hoveredLine = currentTurn === PLAYER
+        && lineIndex > 0
+        && lineIndex < boardState.length
+        && lineIndex % 2 === 1
+        && !boardState[lineIndex]
+        ? lineIndex
+        : 0;
+
+      drawGame();
+    }
+
+    function chooseCpuLine() {
+      let bestLine;
+      let bestRating = -2;
+
+      for (let lineIndex = 1; lineIndex < boardState.length; lineIndex += 2) {
+        if (boardState[lineIndex]) {
+          continue;
+        }
+
+        const adjacentOffset = lineIndex % GRID_SIZE % 2 === 1 ? GRID_SIZE : 1;
+        const firstBoxSides = countCompletedSides(lineIndex - adjacentOffset);
+        const secondBoxSides = countCompletedSides(lineIndex + adjacentOffset);
+        let rating = CPU_RATINGS[firstBoxSides][secondBoxSides];
+
+        if (!hardModeCheckbox.checked) {
+          rating += 4 * Math.random();
+        }
+
+        if (rating > bestRating) {
+          bestRating = rating;
+          bestLine = lineIndex;
+        }
+      }
+
+      return bestLine;
+    }
+
+    function scheduleCpuTurn(expectedBoard) {
+      const chosenLine = chooseCpuLine();
+
+      setTimeout(() => {
+        // Restarting replaces the board array, so an old timer cannot touch a new game.
+        if (boardState !== expectedBoard) {
+          return;
+        }
+
+        playMove(chosenLine, CPU);
+        if (currentTurn === CPU) {
+          scheduleCpuTurn(expectedBoard);
+        }
+      }, 300);
+    }
+
+    function restartGame() {
+      boardState = Array(120).fill(0);
+      playerScore = 0;
+      cpuScore = 0;
+      hoveredLine = 0;
+      currentTurn = PLAYER;
+
+      const randomOpeningLine = Math.floor(Math.random() * 60) * 2 + 1;
+      boardState[randomOpeningLine] = 1;
+      drawGame();
+    }
+
+    canvas.addEventListener("mousemove", updateHoveredLine);
+    canvas.addEventListener("click", event => {
+      if (currentTurn !== PLAYER) {
+        return;
+      }
+
+      updateHoveredLine(event);
+      if (playMove(hoveredLine, PLAYER) && currentTurn === CPU) {
+        scheduleCpuTurn(boardState);
+      }
+    });
+    restartButton.addEventListener("click", restartGame);
+
+    restartGame();
+  </script>
+</body>
+</html>
